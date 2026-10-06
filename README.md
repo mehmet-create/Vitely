@@ -1,90 +1,80 @@
 # Vitely
 
-A production-ready Django booking system for a single wellness business, with services, availability, staff access, and appointment management built in.
+Vitely is a Django booking app for a wellness business. It covers service listings, staff schedules, availability checks, appointment management, and the owner/staff admin flow in one place.
 
-**Live demo:** [vitely.coreapp.name.ng](https://vitely.coreapp.name.ng) *(Render Free — first load may take ~10 s after inactivity)*
+**Live demo:** [vitely.coreapp.name.ng](https://vitely.coreapp.name.ng)  
 
----
-
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
-|---|---|
+| --- | --- |
 | Backend | Django 6, Python 3.12 |
 | Database | PostgreSQL (Supabase) |
-| Cache / Sessions | Redis (Upstash) |
-| Frontend | Django Templates + HTMX, Tailwind CSS CDN |
+| Cache and sessions | Redis (Upstash) |
+| Frontend | Django Templates, HTMX, Tailwind CSS CDN |
 | Email | Resend HTTP API |
 | Rate limiting | Cache-backed atomic counter |
 | Hosting | Render |
 
----
+## How the app is structured
 
-## Architecture
+The app follows a simple flow: request, view, schema, service, model, database.
 
-```
-Request → View → DTO (schemas.py) → Service → Model → DB
-```
-
-- **Views** — thin. Read the request, call a service, return a response. No business logic.
-- **DTOs** (`schemas.py`) — validate and type-annotate data before it reaches services.
-- **Services** — all business logic lives here. Never touch `request`. Fully unit-testable.
-- **Decorators** — enforce owner/staff permissions before the view runs.
-- **Context processors** — inject active business profile into every template.
-
----
+- Views stay thin and only read the request, call a service, and return a response.
+- Schema objects validate and type-check data before it reaches the service layer.
+- Services hold the business logic and avoid direct access to `request` objects.
+- Decorators enforce the owner or staff permission checks before a view runs.
+- Context processors add the active business profile to templates.
 
 ## Features
 
-**Public booking flow**
+### Public booking flow
+
 - Browse services with duration, price, and description
-- Calendar widget highlights available dates
-- HTMX slot picker — click a date, see available periods without a full reload
-- Booking form — name, email, phone, notes
-- Email verification — slot held for 30 minutes, confirmed on click
-- Magic link — customers look up their bookings by email
-- Customer cancellation via unique link — enforces notice window
+- See available dates in a calendar
+- Pick a time slot without a full page reload using HTMX
+- Submit a booking with customer details and notes
+- Hold a slot for 30 minutes through email verification
+- Let customers look up bookings with a magic link
+- Allow cancellation from a unique link while respecting the notice window
 
-**Dashboard (owner + staff)**
-- Home — today's appointments, weekly/monthly stats, revenue chart (owner only)
-- Calendar — FullCalendar month/week/list view, colour-coded by service
-- Appointments — filterable, searchable, paginated list (10 per page)
-- Appointment detail — full booking info, status update
-- New booking — admin creates a confirmed booking on behalf of a customer
-- Services — create, edit, toggle active/inactive
-- Availability — weekly schedule (per day, open/closed, hours)
-- Blocked times — block out holidays, training days, leave
-- Staff — invite by email, view pending invites, revoke access
+### Owner and staff dashboard
 
-**Auth**
+- Daily appointments and weekly or monthly stats on the home page
+- Calendar view with FullCalendar in month, week, and list modes
+- Filterable, searchable, paginated appointments list
+- Full booking details and status updates
+- Create confirmed bookings for customers from the admin panel
+- Manage services, activation states, and pricing
+- Configure weekly availability and blocked time windows
+- Invite staff by email and manage pending invites
+
+### Authentication and access
+
 - One-time business setup at `/accounts/setup/`
-- Login with rate limiting (10 attempts/min per IP)
-- Password reset via Django's built-in flow with Vitely-branded emails
-- Staff invite flow — UUID token, 48-hour expiry
-- Password change (logged in)
+- Rate-limited login attempts
+- Password reset using Django's built-in flow with branded emails
+- Staff invite flow using a UUID token with a 48-hour expiry
+- Password change while signed in
 
----
+## Project structure
 
-## Project Structure
-
-```
+```text
 vitely/
-├── core/                    # Rate limiter, email utils, middleware
-├── accounts/                # Auth: setup, login, password reset, staff invite
-├── bookings/                # Public booking flow, slot algorithm, caching
-├── dashboard/               # Admin panel, services, availability, staff
-├── templates/               # All HTML templates
-├── static/                  # CSS, favicon
+├── core/                    # Rate limiting, email helpers, middleware
+├── accounts/                # Setup, login, password reset, staff invite flows
+├── bookings/                # Public booking flow, slot logic, caching
+├── dashboard/               # Admin tools for services, availability, and staff
+├── templates/               # HTML templates
+├── static/                  # CSS and favicon
 └── vitely/
     └── settings/
         ├── base.py          # Shared settings
-        ├── dev.py           # Local development
-        └── prod.py          # Production (Render)
+        ├── dev.py           # Local development settings
+        └── prod.py          # Production settings for Render
 ```
 
----
-
-## Local Setup
+## Run locally
 
 ```bash
 git clone https://github.com/israel-omotayo/vitely.git
@@ -94,7 +84,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Create `.env` in the project root:
+Create a `.env` file in the project root:
 
 ```ini
 SECRET_KEY=any-random-string-for-dev
@@ -104,134 +94,129 @@ DB_PASSWORD=yourpassword
 DB_HOST=localhost
 DB_PORT=5432
 
-# Leave empty in dev — emails print to terminal
+# Leave empty in development so emails print to the terminal
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=
 CRON_SECRET=
 ```
+
+Then run:
 
 ```bash
 python manage.py migrate --settings=vitely.settings.dev
 python manage.py runserver --settings=vitely.settings.dev
 ```
 
-Visit `http://127.0.0.1:8000/accounts/setup/` to create your owner account and business profile.
+Open `http://127.0.0.1:8000/accounts/setup/` to create the owner account and business profile.
 
----
-
-## Deploying to Render
+## Deploy to Render
 
 ### Prerequisites
 
 | Service | Purpose |
-|---|---|
+| --- | --- |
 | [Supabase](https://supabase.com) | PostgreSQL database |
-| [Upstash](https://upstash.com) | Redis (cache, sessions, rate limiting) — optional |
+| [Upstash](https://upstash.com) | Redis for cache, sessions, and rate limiting, optional |
 | [Resend](https://resend.com) | Transactional email |
 
----
-
-### Step 1 — Database (Supabase)
+### 1. Database on Supabase
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Go to **Settings → Database → Connection string** tab.
-3. Select **Session pooler** (not Transaction pooler — that mode breaks Django's prepared statements).
-4. Note these values:
-   - `DB_HOST` — `aws-0-<region>.pooler.supabase.com`
-   - `DB_USER` — `postgres.<project-ref>`
-   - `DB_PASSWORD` — your database password
-   - `DB_PORT` — always `5432`
+2. Open **Settings → Database → Connection string**.
+3. Select **Session Pooler**. The transaction pooler is not suitable for Django's prepared statements.
+4. Note the values:
+   - `DB_HOST`: `aws-0-<region>.pooler.supabase.com`
+   - `DB_USER`: `postgres.<project-ref>`
+   - `DB_PASSWORD`: your database password
+   - `DB_PORT`: `5432`
 
-### Step 2 — Redis (Upstash) — optional
+### 2. Redis on Upstash
 
 1. Create an account at [upstash.com](https://upstash.com).
-2. Create a Redis database — pick the region closest to your Render server.
-3. Copy the **Redis URL** (starts with `rediss://`).
+2. Create a Redis database in the region closest to your Render service.
+3. Copy the Redis URL, which starts with `rediss://`.
 
-Without Redis, Vitely falls back to in-process LocMem cache — fine for low traffic.
+If you do not add Redis, Vitely falls back to the in-process local memory cache, which is fine for low traffic.
 
-### Step 3 — Email (Resend)
+### 3. Email with Resend
 
 1. Create an account at [resend.com](https://resend.com).
-2. Add and verify your sending domain under **Domains**.
-3. Generate an API key under **API Keys** (send-only scope is fine).
+2. Add and verify a sending domain under **Domains**.
+3. Create an API key under **API Keys**. A send-only key is enough.
 
-> **Note:** Render blocks outbound SMTP (ports 587/465). Vitely calls the Resend HTTP API directly from `core/utils.py`, bypassing this entirely.
+> Render blocks outbound SMTP on ports 587 and 465. Vitely calls the Resend HTTP API directly from `core/utils.py`, which avoids that limitation.
 
-### Step 4 — Deploy the Web Service
+### 4. Deploy the web service
 
-1. Render → **New Web Service** → connect your GitHub repo.
-2. **Runtime:** Python
-3. **Build command:**
-   ```
-   pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py create_superuser_from_env
-   ```
-4. **Start command:**
-   ```
-   gunicorn vitely.wsgi:application --workers 1 --timeout 120 --bind 0.0.0.0:$PORT
-   ```
-   > Keep workers at **1** on the free tier (512 MB RAM). More workers will OOM-kill the instance.
+1. In Render, choose **New Web Service** and connect your GitHub repo.
+2. Set the runtime to **Python**.
+3. Use this build command:
 
-5. Set all environment variables (Step 5).
+```bash
+pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py create_superuser_from_env
+```
 
----
+4. Use this start command:
 
-### Step 5 — Environment Variables
+```bash
+gunicorn vitely.wsgi:application --workers 1 --timeout 120 --bind 0.0.0.0:$PORT
+```
+
+> Keep worker count at 1 on the free tier. More workers can exceed the memory limit and crash the instance.
+
+5. Add the environment variables in the next section.
+
+### 5. Environment variables
 
 | Variable | Value |
-|---|---|
+| --- | --- |
 | `DJANGO_SETTINGS_MODULE` | `vitely.settings.prod` |
 | `SECRET_KEY` | Strong random string |
-| `ALLOWED_HOSTS` | `yourapp.onrender.com` (add custom domain if you have one) |
+| `ALLOWED_HOSTS` | `yourapp.onrender.com` or your custom domain |
 | `RENDER_EXTERNAL_HOSTNAME` | `yourapp.onrender.com` |
-| `BASE_FRONTEND_URL` | `yourapp.onrender.com` (or custom domain, no https://) |
+| `BASE_FRONTEND_URL` | `yourapp.onrender.com` or custom domain without `https://` |
 | `DB_HOST` | Supabase Session Pooler host |
 | `DB_PORT` | `5432` |
 | `DB_NAME` | `postgres` |
 | `DB_USER` | Supabase Session Pooler user |
 | `DB_PASSWORD` | Your Supabase database password |
-| `REDIS_URL` | From Upstash — starts with `rediss://` *(optional)* |
-| `RESEND_API_KEY` | From Resend |
-| `RESEND_FROM_EMAIL` | e.g. `noreply@yourdomain.com` |
-| `CRON_SECRET` | A long random string |
+| `REDIS_URL` | Upstash Redis URL, starts with `rediss://` and is optional |
+| `RESEND_API_KEY` | Your Resend API key |
+| `RESEND_FROM_EMAIL` | Example: `noreply@yourdomain.com` |
+| `CRON_SECRET` | Long random string |
 
----
+### 6. First-time setup
 
-### Step 6 — First-time Setup
+After the first deployment, visit:
 
-After your first deploy, visit:
-
-```
+```text
 https://yourapp.onrender.com/accounts/setup/
 ```
 
-This page is only available once. Fill in your business name and create your owner account. It closes itself permanently after setup — no one else can ever access it again.
+This screen is only available once. Fill in the business name and create the owner account. After setup, it is permanently closed, so no one else can access it again.
 
----
+### 7. Scheduled jobs with cron-job.org
 
-### Step 7 — Scheduled Jobs (cron-job.org)
+Vitely uses [cron-job.org](https://cron-job.org) to trigger scheduled tasks over HTTP, so there is no separate worker process to maintain.
 
-Vitely uses [cron-job.org](https://cron-job.org) to trigger scheduled tasks via HTTP. No separate worker process needed.
+Create an account and add two jobs. For each one, set:
 
-Create an account, then add two jobs. For each:
-- **Method:** POST
-- **Header:** `X-Cron-Secret: <your CRON_SECRET value>`
+- Method: `POST`
+- Header: `X-Cron-Secret: <your CRON_SECRET value>`
 
 | Job | URL | Schedule |
-|---|---|---|
+| --- | --- | --- |
 | Expire unverified bookings | `https://yourapp.onrender.com/cron/expire/` | `*/15 * * * *` |
 | Send appointment reminders | `https://yourapp.onrender.com/cron/reminders/` | `0 8 * * *` |
 
-All times are UTC.
+All times are in UTC.
 
----
+## Performance notes
 
-## Performance Notes
-
-- **Slot caching** — available slots cached per `(service, date)` for 60 s; available dates cached per `(service, month)` for 5 min. Cache is invalidated immediately on booking create/cancel.
-- **N+1 fix** — `get_available_dates` pre-fetches all availability, appointments, and blocked times for the whole month in 3 queries instead of up to 93.
-- **Sessions in Redis** — zero DB writes per page load for authenticated users (when `REDIS_URL` is set).
-- **`CONN_MAX_AGE=60`** — persistent DB connections; avoids ~5 ms setup cost per request.
-- **WhiteNoise + `CompressedManifestStaticFilesStorage`** — static files served directly from Gunicorn with gzip + cache-busting hashes; no Nginx needed.
-- **`CONN_HEALTH_CHECKS=True`** — stale connections detected and replaced instead of causing a 500 error.
-- **`@transaction.atomic` on `create_booking`** — re-checks slot availability inside the transaction to prevent double-booking under concurrent load.
+- Slot availability is cached per service and date for 60 seconds, and per service and month for five minutes.
+- The date lookup path preloads availability, appointments, and blocked times for the month in three queries instead of up to 93 separate queries.
+- Sessions can live in Redis to keep authenticated page loads off the database when `REDIS_URL` is configured.
+- `CONN_MAX_AGE=60` keeps database connections warm and avoids repeated setup cost.
+- WhiteNoise and `CompressedManifestStaticFilesStorage` serve static files directly from Gunicorn with gzip and cache-busting hashes.
+- `CONN_HEALTH_CHECKS=True` replaces stale database connections before they trigger 500 errors.
+- `@transaction.atomic` on booking creation rechecks slot availability during the transaction to prevent double-booking under concurrency.
